@@ -1,0 +1,6 @@
+{
+  "name": "KATHU AI",
+  "description": "A clean, mobile-friendly bilingual AI chatbot supporting Malayalam and English.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

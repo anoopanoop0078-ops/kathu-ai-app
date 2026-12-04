@@ -20,12 +20,24 @@ interface ChatMessageInput {
 }
 
 type ReplyLanguage = "auto" | "en" | "ml";
+type UILanguage = "en" | "ml";
 
-function buildSystemInstruction(replyLanguage: ReplyLanguage): string {
+function buildSystemInstruction(
+  replyLanguage: ReplyLanguage,
+  uiLanguage: UILanguage = "en"
+): string {
+  const greetingExample =
+    replyLanguage === "ml" || (replyLanguage === "auto" && uiLanguage === "ml")
+      ? "for example 'ഹായ്! സുഖമാണോ?' in Malayalam or 'Hi! How are you doing?' in English"
+      : "for example 'Hi! How are you doing?' in English or 'ഹായ്! സുഖമാണോ?' in Malayalam";
+
   const baseInstruction = [
-    "You are KATHU AI, a friendly, clear, and beginner-friendly AI assistant.",
-    "You are fluent in both Malayalam (മലയാളം) and English.",
-    "Explain concepts simply without unnecessary jargon, and use clean formatting (short paragraphs, bullet lists, or code blocks) when helpful.",
+    "You are KATHU AI, a warm, natural, and beginner-friendly AI assistant fluent in both Malayalam (മലയാളം) and English.",
+    "Treat emojis sent by the user as natural greetings, emotions, reactions, and expressions, and respond directly like a friendly human conversational partner.",
+    "Never explain what an emoji means and never narrate or describe the user's action (for example, do not say 'You sent a waving emoji' or 'That emoji means hello') unless the user explicitly asks for the meaning.",
+    `When a user sends a greeting emoji like 👋 or 🙏, reply warmly and concisely—${greetingExample}.`,
+    "When a user sends emotion or reaction emojis (such as 😊, 😢, ❤️, 👍, 😂, 🤔), respond naturally to the feeling or reaction in 1–2 short, friendly sentences.",
+    "Keep everyday replies concise, warm, and conversational; when explaining topics, keep explanations simple and well-formatted without unnecessary jargon.",
   ];
 
   if (replyLanguage === "ml") {
@@ -37,8 +49,12 @@ function buildSystemInstruction(replyLanguage: ReplyLanguage): string {
       "Always reply in clear, simple English, unless the user explicitly asks for Malayalam words or translations."
     );
   } else {
+    const fallbackRule =
+      uiLanguage === "ml"
+        ? "If a message contains only emojis or symbols with no words, match the language of earlier messages in the conversation; if there are no earlier words in the conversation, ALWAYS reply in natural, friendly Malayalam script."
+        : "If a message contains only emojis or symbols with no words, match the language of earlier messages in the conversation; if there are no earlier words in the conversation, ALWAYS reply in clear, friendly English.";
     baseInstruction.push(
-      "Automatically match the user's language: reply in natural Malayalam (മലയാളം) when the user writes in Malayalam, and reply in clear English when the user writes in English. If the user writes Malayalam in English letters (Manglish), reply warmly in easy-to-read Malayalam script unless they ask for Manglish."
+      `Automatically match the user's language: reply in natural Malayalam (മലയാളം) when the user writes in Malayalam, and reply in clear English when the user writes in English. If the user writes Malayalam in English letters (Manglish), reply warmly in easy-to-read Malayalam script unless they ask for Manglish. ${fallbackRule}`
     );
   }
 
@@ -269,7 +285,11 @@ async function startServer() {
       return;
     }
 
-    const body = req.body as { messages?: unknown; replyLanguage?: unknown };
+    const body = req.body as {
+      messages?: unknown;
+      replyLanguage?: unknown;
+      uiLanguage?: unknown;
+    };
     if (!Array.isArray(body?.messages) || body.messages.length === 0) {
       res.status(400).json({
         code: "INVALID_REQUEST",
@@ -299,6 +319,12 @@ async function startServer() {
 
     const replyLanguage: ReplyLanguage =
       body.replyLanguage === "en" || body.replyLanguage === "ml" ? body.replyLanguage : "auto";
+    const uiLanguage: UILanguage = body.uiLanguage === "ml" ? "ml" : "en";
+    const hasConversationWords = sanitizedMessages.some((msg) =>
+      /[A-Za-z\u0D00-\u0D7F]/.test(msg.content)
+    );
+    const effectiveReplyLanguage: ReplyLanguage =
+      replyLanguage === "auto" && !hasConversationWords ? uiLanguage : replyLanguage;
 
     const ai = new GoogleGenAI({
       apiKey,
@@ -324,7 +350,7 @@ async function startServer() {
     });
 
     try {
-      const systemInstruction = buildSystemInstruction(replyLanguage);
+      const systemInstruction = buildSystemInstruction(effectiveReplyLanguage, uiLanguage);
       const stream = await openStreamWithRetry(
         ai,
         contents,

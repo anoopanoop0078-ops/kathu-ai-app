@@ -219,6 +219,7 @@ export default function App() {
               .filter((m) => !m.isError && m.content.trim().length > 0)
               .map((m) => ({ role: m.role, content: m.content })),
             replyLanguage,
+            uiLanguage: uiLang,
           }),
           signal: controller.signal,
         });
@@ -340,7 +341,7 @@ export default function App() {
         setStreamingSessionId((prev) => (prev === sessionId ? null : prev));
       }
     },
-    [replyLanguage, speakMessage, t]
+    [replyLanguage, speakMessage, t, uiLang]
   );
 
   const sendMessage = useCallback(

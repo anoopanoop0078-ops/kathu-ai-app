@@ -18,6 +18,8 @@ function cleanTextForSpeech(markdown: string): string {
       .replace(/```[\w-]*\n?/g, " ")
       // Replace markdown links [label](url) with just label
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
+      // Remove pictographic emojis so TTS reads only natural words
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, " ")
       // Remove inline code ticks, bold/italic markers, headings, blockquotes, horizontal rules
       .replace(/[`*_~>#]/g, " ")
       // Remove standalone bullet markers at line starts
